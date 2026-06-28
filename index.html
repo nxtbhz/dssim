@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Structures Simulator & Debugger</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="light-theme">
+    <noscript>
+        <div style="background-color: #f87171; color: #fff; text-align: center; padding: 1rem; font-weight: bold;">
+            This simulator requires JavaScript to run. Please enable JavaScript in your browser.
+        </div>
+    </noscript>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <i data-lucide="cpu" class="neon-icon-blue"></i>
+                <h1>Structure<span>Vision</span></h1>
+                <span class="badge">V2.0 Debugger</span>
+            </div>
+            <div class="global-controls">
+                <div class="control-group">
+                    <label for="ds-selector"><i data-lucide="layers" class="icon-sm"></i> Data Structure</label>
+                    <select id="ds-selector" class="select-cyber">
+                        <option value="bst">Binary Search Tree (BST)</option>
+                        <option value="avl">AVL Tree (Balanced)</option>
+                        <option value="rb">Red-Black Tree</option>
+                        <option value="tree23">2-3 Tree</option>
+                        <option value="tree234">2-3-4 Tree</option>
+                        <option value="htbl">Hash Table (Chaining)</option>
+                        <option value="trie">Trie</option>
+                        <option value="patricia">Patricia Trie</option>
+                        <option value="ll">Singly Linked List</option>
+                        <option value="dll">Doubly Linked List</option>
+                        <option value="lista">List / Array</option>
+                        <option value="custom">Data Structure Doidona (Custom)</option>
+                    </select>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="app-workspace">
+            <!-- Left Control Panel -->
+            <section class="panel control-panel">
+                <div class="panel-header">
+                    <i data-lucide="terminal"></i>
+                    <h2>Operations</h2>
+                </div>
+                <div class="panel-body">
+                    <!-- Standard DS Operations -->
+                    <div id="standard-ops" class="ops-section">
+                        <div class="input-group">
+                            <label for="insert-val">Insert Value</label>
+                            <div class="input-with-btn">
+                                <input type="text" id="insert-val" placeholder="Ex: 42 or 'name'" class="input-cyber">
+                                <button id="btn-insert" class="btn-cyber btn-primary">
+                                    <i data-lucide="plus"></i> Insert
+                                </button>
+                            </div>
+                        </div>
+                        <div class="input-group search-group">
+                            <label for="search-val">Search Value</label>
+                            <div class="input-with-btn">
+                                <input type="text" id="search-val" placeholder="Ex: 42" class="input-cyber">
+                                <button id="btn-search" class="btn-cyber btn-secondary">
+                                    <i data-lucide="search"></i> Search
+                                </button>
+                            </div>
+                        </div>
+                        <div class="divider"></div>
+                        <button id="btn-clear-ds" class="btn-cyber btn-danger w-full">
+                            <i data-lucide="trash-2"></i> Limpar Data Structure
+                        </button>
+                    </div>
+
+                    <!-- Custom DS "Data Structure Doidona" Control Panel -->
+                    <div id="custom-ops" class="ops-section hidden">
+                        <div class="panel-subtitle">Custom Creator Panel</div>
+                        
+                        <div class="input-group">
+                            <label for="node-name">Node Name</label>
+                            <input type="text" id="node-name" placeholder="Ex: NodeA" class="input-cyber">
+                        </div>
+                        <div class="input-group">
+                            <label for="node-value">Node Value</label>
+                            <input type="text" id="node-value" placeholder="Ex: 99" class="input-cyber">
+                        </div>
+                        <div class="input-group">
+                            <label for="node-pointers">Pointers (comma-setoted)</label>
+                            <input type="text" id="node-pointers" value="next, prev, child" placeholder="Ex: left, right" class="input-cyber">
+                        </div>
+                        <button id="btn-create-node" class="btn-cyber btn-primary w-full">
+                            <i data-lucide="plus-circle"></i> Create New Node
+                        </button>
+
+                        <div class="divider"></div>
+
+                        <div class="panel-subtitle">Scripting Debugger</div>
+                        <p class="desc-text">Write commands to simulate step-by-step:</p>
+                        <textarea id="custom-script" class="textarea-cyber" placeholder="Ex:
+A = Node(10)
+B = Node(20)
+A.next = B
+curr = A
+curr = curr.next" rows="6"></textarea>
+                        
+                        <button id="btn-run-script" class="btn-cyber btn-accent w-full mt-2">
+                            <i data-lucide="play-circle"></i> Compile & Debug
+                        </button>
+                        
+                        <p class="help-text">
+                            💡 You can also <strong>drag from a terminal (dot)</strong> of one node to the body of another node on the canvas to link them visually!
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Center Visualizer Canvas -->
+            <section class="canvas-panel">
+                <div class="canvas-header">
+                    <div class="canvas-title">
+                        <i data-lucide="eye" class="icon-sm"></i>
+                        <span>Real-Time Visualization</span>
+                    </div>
+                    <div class="canvas-actions">
+                        <button id="btn-zoom-in" class="btn-icon" title="Zoom In"><i data-lucide="zoom-in"></i></button>
+                        <button id="btn-zoom-out" class="btn-icon" title="Zoom Out"><i data-lucide="zoom-out"></i></button>
+                        <button id="btn-zoom-fit" class="btn-icon" title="Fit to Screen"><i data-lucide="maximize"></i></button>
+                    </div>
+                </div>
+                <div class="canvas-viewport" id="viewport">
+                    <svg id="svg-canvas" width="100%" height="100%">
+                        <!-- Definitions for arrowheads -->
+                        <defs>
+                            <marker id="arrow" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+                            </marker>
+                            <marker id="arrow-highlight" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#00f0ff" />
+                            </marker>
+                            <marker id="arrow-delete" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444" />
+                            </marker>
+                            <marker id="arrow-prev" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#ff007f" />
+                            </marker>
+                            <!-- Grid Background -->
+                            <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(0, 0, 0, 0.05)" stroke-width="1"/>
+                            </pattern>
+                        </defs>
+                        <!-- Background Grid -->
+                        <rect width="100%" height="100%" fill="url(#grid)" />
+                        <!-- Master group for zoom and pan -->
+                        <g id="canvas-container"></g>
+                    </svg>
+                    
+                    <!-- Drag link indicator line (hidden by default) -->
+                    <div id="drag-line-indicator" class="hidden"></div>
+                </div>
+            </section>
+
+            <!-- Right Debugger Panel -->
+            <section class="panel debug-panel">
+                <!-- Tab Headers -->
+                <div class="tabs-header">
+                    <button class="tab-btn active" data-tab="tab-code">
+                        <i data-lucide="code-2"></i> Pseudocode
+                    </button>
+                    <button class="tab-btn" data-tab="tab-console">
+                        <i data-lucide="binary"></i> Console & Variables
+                    </button>
+                </div>
+
+                <div class="tabs-content">
+                    <!-- Tab: Pseudocode -->
+                    <div id="tab-code" class="tab-pane active">
+                        <div class="code-wrapper">
+                            <pre><code id="pseudocode-display" class="language-python">
+<!-- Dynamic Code Content -->
+                            </code></pre>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Console / Variables -->
+                    <div id="tab-console" class="tab-pane">
+                        <div class="console-variables">
+                            <div class="console-sub-header">Call Stack</div>
+                            <div id="call-stack" class="console-block">
+                                <div class="stack-frame empty-stack">Empty stack</div>
+                            </div>
+
+                            <div class="console-sub-header">Tabela de Variables</div>
+                            <div class="table-wrapper">
+                                <table class="vars-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Variável</th>
+                                            <th>Value</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="variables-table-body">
+                                        <tr class="empty-row">
+                                            <td colspan="2">Nenhuma variável ativa</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Bottom Simulation Controller -->
+        <footer class="app-footer">
+            <div class="playback-controls">
+                <button id="btn-step-prev" class="btn-control" title="Passo Anterior">
+                    <i data-lucide="skip-back"></i>
+                </button>
+                <button id="btn-play" class="btn-control btn-play-pause" title="Play">
+                    <i data-lucide="play" id="play-icon"></i>
+                </button>
+                <button id="btn-step-next" class="btn-control" title="Próximo Passo">
+                    <i data-lucide="skip-forward"></i>
+                </button>
+                <button id="btn-restart" class="btn-control" title="Reiniciar Simulação">
+                    <i data-lucide="rotate-ccw"></i>
+                </button>
+            </div>
+
+            <!-- Speed slider -->
+            <div class="speed-slider-group">
+                <i data-lucide="gauge" class="icon-sm text-dim"></i>
+                <input type="range" id="speed-slider" min="100" max="2500" value="800" step="100" title="Velocidade da simulação (ms por passo)">
+                <span id="speed-value">800ms</span>
+            </div>
+
+            <!-- Progress bar / steps count -->
+            <div class="progress-container">
+                <div class="step-counter">Passo: <span id="current-step-index">0</span> / <span id="total-steps-count">0</span></div>
+                <div class="progress-bar-track">
+                    <div id="progress-bar-fill" class="progress-bar-fill" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Explanation text (debugger console log output style) -->
+            <div class="debugger-explanation">
+                <div class="explanation-icon"><i data-lucide="info"></i></div>
+                <div id="explanation-text" class="explanation-text">Insira um valor acima to iniciar a simulação passo a passo.</div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Application scripts -->
+    <script src="ds-simulators.js"></script>
+    <script src="custom-ds.js"></script>
+    <script src="app.js"></script>
+    <script>
+        // Initialize lucide icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
