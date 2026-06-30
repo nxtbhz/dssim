@@ -48,13 +48,13 @@ let btnStepPrev, btnPlay, btnStepNext, btnRestart, speedSlider, speedValue, curr
 
 
 
-
-document.addEventListener('DOMContentLoaded', () => {
+// Initialize app immediately since this script is loaded dynamically by React after DOM is ready
+setTimeout(() => {
     bindDOMElements();
     setupEventListeners();
     changeDS(activeDS);
     resetSimulation();
-});
+}, 100);
 
 function bindDOMElements() {
     svgCanvas = document.getElementById('svg-canvas');

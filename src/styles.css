@@ -987,19 +987,43 @@ body {
 @media(max-width: 1024px) {
     .app-workspace {
         flex-direction: column;
+        overflow-y: auto;
     }
     .control-panel, .debug-panel {
         width: 100%;
         height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+        flex-shrink: 0;
     }
     .canvas-panel {
-        height: 400px;
+        height: 50vh;
+        min-height: 400px;
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
     }
     .app-footer {
         grid-template-columns: 1fr;
         height: auto;
         padding: 15px;
         gap: 12px;
+    }
+    .playback-controls {
+        justify-content: center;
+    }
+    .app-header {
+        flex-direction: column;
+        height: auto;
+        padding: 15px;
+        gap: 15px;
+    }
+    .logo-area {
+        width: 100%;
+        justify-content: center;
+    }
+    .global-controls {
+        width: 100%;
+        justify-content: center;
     }
     .debugger-explanation {
         grid-column: span 1;
