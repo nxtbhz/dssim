@@ -5,19 +5,29 @@ export default function App() {
   useEffect(() => {
     // This script will dynamically load the legacy scripts after React mounts
     const loadScript = (src) => {
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = src;
         script.onload = resolve;
+        script.onerror = reject;
         document.body.appendChild(script);
       });
     };
 
+    const loadedSrcs = [];
+
     const loadAll = async () => {
-      await loadScript('/ds-simulators.js');
-      await loadScript('/custom-ds.js');
-      await loadScript('/app.js');
-      
+      const base = import.meta.env.BASE_URL;
+      const scripts = [
+        base + 'ds-simulators.js',
+        base + 'custom-ds.js',
+        base + 'app.js',
+      ];
+      for (const src of scripts) {
+        await loadScript(src);
+        loadedSrcs.push(src);
+      }
+
       // Initialize Lucide icons
       if (window.lucide) {
         window.lucide.createIcons();
@@ -27,8 +37,10 @@ export default function App() {
     loadAll();
 
     return () => {
-      // Cleanup script tags if component unmounts (optional, but good practice)
-      document.querySelectorAll('script[src^="/ds-simulators.js"], script[src^="/custom-ds.js"], script[src^="/app.js"]').forEach(s => s.remove());
+      // Cleanup: remove script tags that were added by this effect
+      loadedSrcs.forEach((src) => {
+        document.querySelectorAll(`script[src="${src}"]`).forEach((s) => s.remove());
+      });
     };
   }, []);
 
