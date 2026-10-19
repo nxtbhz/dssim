@@ -14,6 +14,8 @@ let speed = 800;
 let bstRoot = null;
 let tree23Root = null;
 let tree234Root = null;
+let bplusRoot = null;
+let bplusOrder = 3;
 let avlRoot = null;
 let rbRoot = null;
 let hashTable = Array(6).fill(null);
@@ -42,6 +44,7 @@ let isDraggingLink = null;
 
 let svgCanvas, canvasContainer, viewport;
 let dsSelector, insertVal, searchVal, btnInsert, btnSearch, btnClearDS;
+let deleteVal, btnDelete, updateOldVal, updateNewVal, btnUpdate, bplusOrderSelect, bplusOrderGroup;
 let standardOps, customOps, nodeNameInput, nodeValueInput, nodePointersInput, btnCreateNode, customScriptInput, btnRunScript;
 let pseudocodeDisplay, callStack, variablesTable;
 let btnStepPrev, btnPlay, btnStepNext, btnRestart, speedSlider, speedValue, currentStepSpan, totalStepsSpan, progressBarFill, explanationText;
@@ -67,6 +70,14 @@ function bindDOMElements() {
     btnInsert = document.getElementById('btn-insert');
     btnSearch = document.getElementById('btn-search');
     btnClearDS = document.getElementById('btn-clear-ds');
+
+    deleteVal = document.getElementById('delete-val');
+    btnDelete = document.getElementById('btn-delete');
+    updateOldVal = document.getElementById('update-old-val');
+    updateNewVal = document.getElementById('update-new-val');
+    btnUpdate = document.getElementById('btn-update');
+    bplusOrderSelect = document.getElementById('bplus-order-select');
+    bplusOrderGroup = document.getElementById('bplus-order-group');
     
     standardOps = document.getElementById('standard-ops');
     customOps = document.getElementById('custom-ops');
@@ -105,6 +116,27 @@ function setupEventListeners() {
     btnSearch.addEventListener('click', handleSearch);
     searchVal.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleSearch(); });
     btnClearDS.addEventListener('click', handleClearDS);
+
+    if (btnDelete) {
+        btnDelete.addEventListener('click', handleDelete);
+    }
+    if (deleteVal) {
+        deleteVal.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleDelete(); });
+    }
+    if (btnUpdate) {
+        btnUpdate.addEventListener('click', handleUpdate);
+    }
+    if (updateNewVal) {
+        updateNewVal.addEventListener('keydown', (e) => { if (e.key === 'Enter') handleUpdate(); });
+    }
+    if (bplusOrderSelect) {
+        bplusOrderSelect.addEventListener('change', (e) => {
+            bplusOrder = parseInt(e.target.value) || 3;
+            if (activeDS === 'bplus') {
+                handleClearDS();
+            }
+        });
+    }
 
     
     btnPlay.addEventListener('click', togglePlay);
@@ -328,6 +360,11 @@ function changeDS(newDS) {
         customOps.classList.add('hidden');
     }
 
+    if (bplusOrderGroup) {
+        if (activeDS === 'bplus') bplusOrderGroup.classList.remove('hidden');
+        else bplusOrderGroup.classList.add('hidden');
+    }
+
     
     let searchGroup = document.querySelector('.search-group');
     if (activeDS !== 'custom') {
@@ -353,6 +390,7 @@ function changeDS(newDS) {
     else if (activeDS === 'patricia') emptyLayout = PatriciaTrieSimulator.getLayout(patriciaRoot, 400, 80, 1200);
     else if (activeDS === 'tree23') emptyLayout = BTreeSimulator.getLayout(tree23Root, 400, 80, 800);
     else if (activeDS === 'tree234') emptyLayout = BTreeSimulator.getLayout(tree234Root, 400, 80, 800);
+    else if (activeDS === 'bplus') emptyLayout = BPlusTreeSimulator.getLayout(bplusRoot, 400, 80);
     
     renderLayout(emptyLayout);
 }
@@ -407,6 +445,12 @@ function handleInsert() {
         if (isNaN(numericVal)) return alert("2-3-4 Tree suporta apenas números!");
         result = BTreeSimulator.getInsertionSteps(tree234Root, numericVal, 4);
         tree234Root = result.finalTree;
+    } else if (activeDS === 'bplus') {
+        updatePseudocode(BPlusTreeSimulator.insertPseudocode);
+        let numericVal = parseInt(val);
+        if (isNaN(numericVal)) return alert("Árvore B+ suporta apenas números!");
+        result = BPlusTreeSimulator.getInsertionSteps(bplusRoot, numericVal, bplusOrder);
+        bplusRoot = result.finalTree;
     }
 
     if (result && result.steps) {
@@ -456,8 +500,66 @@ function handleSearch() {
         let numericVal = parseInt(val);
         if (isNaN(numericVal)) return alert("2-3-4 Tree suporta apenas números!");
         result = BTreeSimulator.getSearchSteps(tree234Root, numericVal, 4);
+    } else if (activeDS === 'bplus') {
+        updatePseudocode(BPlusTreeSimulator.searchPseudocode);
+        let numericVal = parseInt(val);
+        if (isNaN(numericVal)) return alert("Árvore B+ suporta apenas números!");
+        result = BPlusTreeSimulator.getSearchSteps(bplusRoot, numericVal, bplusOrder);
     } else {
         return;
+    }
+
+    if (result && result.steps) {
+        simulationSteps = result.steps;
+        currentStepIndex = 0;
+        applyStep(0);
+        play();
+    }
+}
+
+function handleDelete() {
+    let val = deleteVal ? deleteVal.value.trim() : '';
+    if (val === '') return;
+    deleteVal.value = '';
+    pause();
+
+    let result;
+    if (activeDS === 'bplus') {
+        updatePseudocode(BPlusTreeSimulator.deletePseudocode);
+        let numericVal = parseInt(val);
+        if (isNaN(numericVal)) return alert("Árvore B+ suporta apenas números!");
+        result = BPlusTreeSimulator.getDeletionSteps(bplusRoot, numericVal, bplusOrder);
+        bplusRoot = result.finalTree;
+    } else {
+        return alert("Visualização detalhada de remoção passo a passo implementada para Árvore B+!");
+    }
+
+    if (result && result.steps) {
+        simulationSteps = result.steps;
+        currentStepIndex = 0;
+        applyStep(0);
+        play();
+    }
+}
+
+function handleUpdate() {
+    let oldV = updateOldVal ? updateOldVal.value.trim() : '';
+    let newV = updateNewVal ? updateNewVal.value.trim() : '';
+    if (oldV === '' || newV === '') return;
+    updateOldVal.value = '';
+    updateNewVal.value = '';
+    pause();
+
+    let result;
+    if (activeDS === 'bplus') {
+        updatePseudocode(BPlusTreeSimulator.updatePseudocode);
+        let oldNum = parseInt(oldV);
+        let newNum = parseInt(newV);
+        if (isNaN(oldNum) || isNaN(newNum)) return alert("Árvore B+ suporta apenas números!");
+        result = BPlusTreeSimulator.getUpdateSteps(bplusRoot, oldNum, newNum, bplusOrder);
+        bplusRoot = result.finalTree;
+    } else {
+        return alert("Visualização detalhada de atualização passo a passo implementada para Árvore B+!");
     }
 
     if (result && result.steps) {
@@ -475,6 +577,7 @@ function handleClearDS() {
     else if (activeDS === 'rb') rbRoot = null;
     else if (activeDS === 'tree23') tree23Root = null;
     else if (activeDS === 'tree234') tree234Root = null;
+    else if (activeDS === 'bplus') bplusRoot = null;
     else if (activeDS === 'htbl') hashTable = Array(6).fill(null);
     else if (activeDS === 'trie') trieRoot = { id: 'trie-root', char: '', isEnd: false, children: {} };
     else if (activeDS === 'patricia') patriciaRoot = { id: 'patricia-root', val: '', isEnd: false, isRoot: true, children: {} };
@@ -515,6 +618,7 @@ function loadPseudocode(ds) {
     else if (ds === 'dll') lines = DoublyLinkedListSimulator.pseudocode;
     else if (ds === 'lista') lines = ListArraySimulator.pseudocode;
     else if (ds === 'tree23' || ds === 'tree234') lines = BTreeSimulator.pseudocode;
+    else if (ds === 'bplus') lines = BPlusTreeSimulator.insertPseudocode;
 
     pseudocodeDisplay.innerHTML = '';
     lines.forEach((line, index) => {
@@ -929,6 +1033,7 @@ function renderLayout(layout) {
             rect.setAttribute('height', node.height);
 
             let style = 'node-rect ziviani-rect';
+            if (node.styleClass) style += ` ${node.styleClass}`;
             if (node.highlighted) style += ' highlighted';
             if (node.isActive) style += ' active';
             rect.setAttribute('class', style);

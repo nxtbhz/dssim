@@ -237,6 +237,27 @@ body {
     min-width: 0;
 }
 
+.update-inputs-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.update-inputs-row input {
+    flex: 1;
+    min-width: 0;
+}
+
+.update-arrow {
+    color: var(--neon-purple);
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+.mt-1 {
+    margin-top: 6px;
+}
+
 /* Custom textarea for scripts */
 .textarea-cyber {
     background-color: var(--bg-card);
@@ -571,6 +592,19 @@ body {
     marker-end: url(#arrow-prev);
 }
 
+.pointer-line.leaf-link {
+    stroke: var(--neon-green);
+    stroke-width: 2px;
+    stroke-dasharray: 4 2;
+    marker-end: url(#arrow-leaf);
+}
+
+.pointer-line.leaf-link.highlighted {
+    stroke: var(--neon-blue);
+    stroke-width: 3px;
+    marker-end: url(#arrow-leaf-highlight);
+}
+
 .pointer-text {
     font-family: var(--font-code);
     font-size: 0.65rem;
@@ -798,6 +832,23 @@ body {
 .ziviani-rect.active {
     stroke: var(--neon-yellow);
     fill: #fff8e1;
+}
+
+.ziviani-rect.bplus-leaf {
+    stroke: #1a7f37;
+    stroke-width: 2px;
+    fill: #f6fdf7;
+}
+
+.ziviani-rect.bplus-leaf.active {
+    stroke: var(--neon-yellow);
+    fill: #fff8e1;
+}
+
+.ziviani-rect.bplus-leaf.highlighted {
+    stroke: var(--neon-blue);
+    fill: #ddf4ff;
+    stroke-width: 2.5px;
 }
 
 .ziviani-val {

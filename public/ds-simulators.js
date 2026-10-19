@@ -2383,3 +2383,828 @@ const BTreeSimulator = {
 window.BTreeSimulator = BTreeSimulator;
 
 window.RedBlackSimulator = RBSimulator;
+
+const BPlusTreeSimulator = {
+    insertPseudocode: [
+        "def bplus_insert(root, val, order):",
+        "    node = find_leaf(root, val)",
+        "    insert_sorted(node.keys, val)",
+        "    while len(node.keys) >= order:",
+        "        if node.isLeaf:",
+        "            left, right, promo = split_leaf(node)",
+        "            left.next = right",
+        "        else:",
+        "            left, right, promo = split_internal(node)",
+        "        if node == root:",
+        "            root = Node(keys=[promo], children=[left, right])",
+        "            break",
+        "        node = node.parent",
+        "        insert_internal(node, promo, right)"
+    ],
+
+    searchPseudocode: [
+        "def bplus_search(root, val):",
+        "    curr = root",
+        "    while not curr.isLeaf:",
+        "        idx = 0",
+        "        while idx < len(curr.keys) and val >= curr.keys[idx]:",
+        "            idx += 1",
+        "        curr = curr.children[idx]",
+        "    for i, k in enumerate(curr.keys):",
+        "        if k == val:",
+        "            return FOUND(curr, i)",
+        "    return NOT_FOUND"
+    ],
+
+    deletePseudocode: [
+        "def bplus_delete(root, val, order):",
+        "    leaf = find_leaf(root, val)",
+        "    if val not in leaf.keys: return NOT_FOUND",
+        "    remove_key(leaf, val)",
+        "    update_ancestors(root, val)",
+        "    while len(node.keys) < min_keys:",
+        "        if node == root:",
+        "            if len(node.keys) == 0 and node.children:",
+        "                root = node.children[0]",
+        "            break",
+        "        if can_borrow(left_sibling): borrow_left(node)",
+        "        elif can_borrow(right_sibling): borrow_right(node)",
+        "        else: merge(node, sibling); node = node.parent"
+    ],
+
+    updatePseudocode: [
+        "def bplus_update(root, old_val, new_val, order):",
+        "    leaf = find_leaf(root, old_val)",
+        "    if old_val not in leaf.keys: return NOT_FOUND",
+        "    if old_val == new_val: return SUCCESS",
+        "    bplus_delete(root, old_val, order)",
+        "    bplus_insert(root, new_val, order)",
+        "    return SUCCESS"
+    ],
+
+    get pseudocode() {
+        return this.insertPseudocode;
+    },
+
+    getLayout: function(root, x = 400, y = 80) {
+        if (!root) return { nodes: [], links: [] };
+
+        let nodes = [];
+        let links = [];
+
+        function computeWidth(node) {
+            if (!node) return 0;
+            let nodeWidth = node.isLeaf 
+                ? Math.max((node.keys.length + 1) * 40, 80)
+                : Math.max((node.keys.length * 2 + 1) * 40, 80);
+            node._nodeWidth = nodeWidth;
+            node._nodeHeight = 40;
+
+            if (node.isLeaf || !node.children || node.children.length === 0) {
+                node._subWidth = nodeWidth + 30;
+                return node._subWidth;
+            }
+
+            let totalChildrenWidth = 0;
+            node.children.forEach(c => {
+                totalChildrenWidth += computeWidth(c);
+            });
+            node._subWidth = Math.max(nodeWidth + 30, totalChildrenWidth);
+            return node._subWidth;
+        }
+
+        computeWidth(root);
+
+        let rootX = Math.max(x, root._subWidth / 2 + 60);
+
+        function assignPositions(node, curX, curY) {
+            if (!node) return;
+            node._x = curX;
+            node._y = curY;
+
+            if (!node.isLeaf && node.children && node.children.length > 0) {
+                let totalChildWidth = node.children.reduce((acc, c) => acc + c._subWidth, 0);
+                let currentLeft = curX - totalChildWidth / 2;
+                node.children.forEach(child => {
+                    let childCenter = currentLeft + child._subWidth / 2;
+                    assignPositions(child, childCenter, curY + 100);
+                    currentLeft += child._subWidth;
+                });
+            }
+        }
+
+        assignPositions(root, rootX, y);
+
+        function collectNodes(node) {
+            if (!node) return;
+
+            let cells = [];
+            if (node.isLeaf) {
+                for (let i = 0; i < node.keys.length; i++) {
+                    cells.push({ type: 'val', value: node.keys[i], label: 'val' });
+                }
+                cells.push({ type: 'ptr', name: 'next' });
+            } else {
+                for (let i = 0; i < node.keys.length; i++) {
+                    cells.push({ type: 'ptr', name: `p${i}` });
+                    cells.push({ type: 'val', value: node.keys[i], label: 'idx' });
+                }
+                cells.push({ type: 'ptr', name: `p${node.keys.length}` });
+            }
+
+            let styleClass = 'ziviani-rect';
+            if (node.isLeaf) styleClass += ' bplus-leaf';
+            if (node.highlighted) styleClass += ' highlighted';
+            if (node.isActive) styleClass += ' active';
+
+            nodes.push({
+                id: node.id,
+                label: '',
+                x: node._x - node._nodeWidth / 2,
+                y: node._y - node._nodeHeight / 2,
+                width: node._nodeWidth,
+                height: node._nodeHeight,
+                type: 'ziviani-node',
+                isLeaf: node.isLeaf,
+                cells: cells,
+                styleClass: styleClass,
+                highlighted: node.highlighted,
+                isActive: node.isActive
+            });
+
+            if (!node.isLeaf && node.children) {
+                node.children.forEach((child, idx) => {
+                    let cellIndex = idx * 2;
+                    let cellX = cellIndex * 40;
+                    let fromCoords = {
+                        x: (node._x - node._nodeWidth / 2) + cellX + 20,
+                        y: node._y + node._nodeHeight / 2
+                    };
+                    let toCoords = {
+                        x: child._x,
+                        y: child._y - child._nodeHeight / 2
+                    };
+
+                    links.push({
+                        id: `link-${node.id}-${child.id}`,
+                        from: node.id,
+                        to: child.id,
+                        fromCoords: fromCoords,
+                        toCoords: toCoords,
+                        styleClass: child.highlightedLink ? 'highlighted' : ''
+                    });
+
+                    collectNodes(child);
+                });
+            }
+        }
+
+        collectNodes(root);
+
+        let leaves = [];
+        function collectLeaves(node) {
+            if (!node) return;
+            if (node.isLeaf) leaves.push(node);
+            else if (node.children) node.children.forEach(collectLeaves);
+        }
+        collectLeaves(root);
+
+        for (let i = 0; i < leaves.length - 1; i++) {
+            let leafA = leaves[i];
+            let leafB = leaves[i + 1];
+            let leafAWidth = leafA._nodeWidth;
+            let leafBWidth = leafB._nodeWidth;
+
+            let nextPortX = (leafA._x - leafAWidth / 2) + leafA.keys.length * 40 + 20;
+            let nextPortY = leafA._y;
+            let targetX = leafB._x - leafBWidth / 2;
+            let targetY = leafB._y;
+
+            links.push({
+                id: `link-leaf-next-${leafA.id}-${leafB.id}`,
+                from: leafA.id,
+                to: leafB.id,
+                fromCoords: { x: nextPortX, y: nextPortY },
+                toCoords: { x: targetX, y: targetY },
+                styleClass: (leafA.highlightedNext || leafB.highlightedNext) ? 'leaf-link highlighted' : 'leaf-link',
+                label: 'next'
+            });
+        }
+
+        return { nodes, links };
+    },
+
+    copyTree: function(root) {
+        if (!root) return null;
+        let oldToNew = new Map();
+
+        function clone(node, parent = null) {
+            if (!node) return null;
+            let c = {
+                id: node.id,
+                isLeaf: !!node.isLeaf,
+                keys: [...node.keys],
+                children: [],
+                parent: parent,
+                next: null,
+                prev: null
+            };
+            oldToNew.set(node, c);
+            if (node.children) {
+                node.children.forEach(child => {
+                    c.children.push(clone(child, c));
+                });
+            }
+            return c;
+        }
+
+        let newRoot = clone(root, null);
+
+        for (let [oldNode, newNode] of oldToNew.entries()) {
+            if (oldNode.isLeaf) {
+                if (oldNode.next && oldToNew.has(oldNode.next)) {
+                    newNode.next = oldToNew.get(oldNode.next);
+                }
+                if (oldNode.prev && oldToNew.has(oldNode.prev)) {
+                    newNode.prev = oldToNew.get(oldNode.prev);
+                }
+            }
+        }
+
+        return newRoot;
+    },
+
+    cleanParents: function(node) {
+        if (!node) return;
+        delete node.parent;
+        delete node._x;
+        delete node._y;
+        delete node._nodeWidth;
+        delete node._nodeHeight;
+        delete node._subWidth;
+        delete node.highlighted;
+        delete node.isActive;
+        delete node.highlightedLink;
+        delete node.highlightedNext;
+        if (node.children) node.children.forEach(c => BPlusTreeSimulator.cleanParents(c));
+    },
+
+    getSearchSteps: function(root, val, order = 3) {
+        val = parseInt(val);
+        let steps = [];
+
+        function recordStep(lineIndex, explanation, vars, highlights) {
+            let displayTree = BPlusTreeSimulator.copyTree(root);
+            if (displayTree) {
+                function applyHighlights(n) {
+                    if (!n) return;
+                    if (highlights.nodes && highlights.nodes.includes(n.id)) n.highlighted = true;
+                    if (vars.curr && vars.curr.id === n.id) n.isActive = true;
+                    if (n.children) n.children.forEach(applyHighlights);
+                }
+                applyHighlights(displayTree);
+            }
+            let layout = BPlusTreeSimulator.getLayout(displayTree, 400, 80);
+            steps.push({
+                pseudocodeLine: lineIndex,
+                explanation: explanation,
+                variables: {
+                    chave: String(val),
+                    ordem: String(order),
+                    ...vars
+                },
+                callStack: [`bplus_search(root, ${val})`],
+                layout: layout
+            });
+        }
+
+        if (!root) {
+            recordStep(0, `Árvore B+ está vazia. Chave ${val} não encontrada.`, { status: "Vazia" }, {});
+            return { steps };
+        }
+
+        recordStep(0, `Iniciando busca pela chave ${val} a partir da raiz.`, { curr: root }, { nodes: [root.id] });
+
+        let curr = root;
+        while (!curr.isLeaf) {
+            recordStep(2, `Nó interno de roteamento analisado: chaves [${curr.keys.join(', ')}].`, { curr }, { nodes: [curr.id] });
+            let idx = 0;
+            while (idx < curr.keys.length && val >= curr.keys[idx]) {
+                idx++;
+            }
+            let child = curr.children[idx];
+            recordStep(5, `Na Árvore B+, chaves internas guiam a busca. Descendo para o filho no índice ${idx}.`, { curr: child, indiceFilho: String(idx) }, { nodes: [curr.id, child.id] });
+            curr = child;
+        }
+
+        recordStep(6, `Nó folha atingido: [${curr.keys.join(', ')}]. Em Árvores B+, todos os registros residem nas folhas.`, { curr }, { nodes: [curr.id] });
+
+        let foundIndex = -1;
+        for (let i = 0; i < curr.keys.length; i++) {
+            if (curr.keys[i] === val) {
+                foundIndex = i;
+                break;
+            }
+        }
+
+        if (foundIndex !== -1) {
+            recordStep(7, `Chave ${val} ENCONTRADA com sucesso no nó folha no índice ${foundIndex}!`, { curr, status: "Encontrada", indice: String(foundIndex) }, { nodes: [curr.id] });
+        } else {
+            recordStep(9, `Chave ${val} NÃO foi encontrada no nó folha. Como todas as chaves estão nas folhas, a chave não existe na árvore.`, { curr, status: "Não encontrada" }, { nodes: [curr.id] });
+        }
+
+        return { steps };
+    },
+
+    getInsertionSteps: function(root, val, order = 3) {
+        val = parseInt(val);
+        order = parseInt(order) || 3;
+        let steps = [];
+
+        let tree = BPlusTreeSimulator.copyTree(root);
+
+        function recordStep(lineIndex, explanation, vars, highlights) {
+            let displayTree = BPlusTreeSimulator.copyTree(tree);
+            if (displayTree) {
+                function applyHighlights(n) {
+                    if (!n) return;
+                    if (highlights.nodes && highlights.nodes.includes(n.id)) n.highlighted = true;
+                    if (vars.curr && vars.curr.id === n.id) n.isActive = true;
+                    if (highlights.nextLinks && highlights.nextLinks.includes(n.id)) n.highlightedNext = true;
+                    if (n.children) n.children.forEach(applyHighlights);
+                }
+                applyHighlights(displayTree);
+            }
+            let layout = BPlusTreeSimulator.getLayout(displayTree, 400, 80);
+            steps.push({
+                pseudocodeLine: lineIndex,
+                explanation: explanation,
+                variables: {
+                    chave: String(val),
+                    ordem: String(order),
+                    ...vars
+                },
+                callStack: [`bplus_insert(root, ${val}, ${order})`],
+                layout: layout
+            });
+        }
+
+        if (!tree) {
+            tree = {
+                id: generateNodeId(),
+                isLeaf: true,
+                keys: [val],
+                children: [],
+                next: null,
+                prev: null,
+                parent: null
+            };
+            recordStep(0, `Árvore vazia. Criando primeiro nó folha como raiz com a chave ${val}.`, { curr: tree }, { nodes: [tree.id] });
+            BPlusTreeSimulator.cleanParents(tree);
+            return { steps, finalTree: tree };
+        }
+
+        recordStep(0, `Iniciando inserção de ${val} na Árvore B+ de ordem ${order}.`, { curr: tree }, {});
+
+        let curr = tree;
+        while (!curr.isLeaf) {
+            recordStep(1, `Descendo na árvore para localizar o nó folha adequado. Nó interno atual: [${curr.keys.join(', ')}].`, { curr }, { nodes: [curr.id] });
+            let idx = 0;
+            while (idx < curr.keys.length && val >= curr.keys[idx]) {
+                idx++;
+            }
+            curr = curr.children[idx];
+        }
+
+        recordStep(1, `Nó folha localizado: [${curr.keys.join(', ')}]. Inserindo chave ${val}.`, { curr }, { nodes: [curr.id] });
+
+        if (curr.keys.includes(val)) {
+            recordStep(2, `A chave ${val} já existe neste nó folha. Nenhuma duplicação realizada.`, { curr }, { nodes: [curr.id] });
+            BPlusTreeSimulator.cleanParents(tree);
+            return { steps, finalTree: tree };
+        }
+
+        curr.keys.push(val);
+        curr.keys.sort((a, b) => a - b);
+        recordStep(2, `Chave ${val} inserida na folha. Chaves atuais do nó: [${curr.keys.join(', ')}].`, { curr }, { nodes: [curr.id] });
+
+        while (curr.keys.length >= order) {
+            recordStep(3, `Nó excedeu o limite máximo de chaves (${order - 1}). Tamanho atual: ${curr.keys.length}. Iniciando divisão (split)...`, { curr }, { nodes: [curr.id] });
+
+            if (curr.isLeaf) {
+                let splitIdx = Math.ceil(order / 2);
+                let leftKeys = curr.keys.slice(0, splitIdx);
+                let rightKeys = curr.keys.slice(splitIdx);
+                let promoKey = rightKeys[0];
+
+                let leftLeaf = curr;
+                leftLeaf.keys = leftKeys;
+
+                let rightLeaf = {
+                    id: generateNodeId(),
+                    isLeaf: true,
+                    keys: rightKeys,
+                    children: [],
+                    next: leftLeaf.next,
+                    prev: leftLeaf,
+                    parent: leftLeaf.parent
+                };
+
+                if (leftLeaf.next) {
+                    leftLeaf.next.prev = rightLeaf;
+                }
+                leftLeaf.next = rightLeaf;
+
+                recordStep(5, `Folha dividida! Esquerda: [${leftKeys.join(', ')}], Direita: [${rightKeys.join(', ')}]. Chave promotora ${promoKey} (cópia) subirá para o pai. Ponteiro 'next' encadeado entre as folhas.`, { left: leftLeaf, right: rightLeaf, promoKey: String(promoKey) }, { nodes: [leftLeaf.id, rightLeaf.id], nextLinks: [leftLeaf.id] });
+
+                if (!leftLeaf.parent) {
+                    let newRoot = {
+                        id: generateNodeId(),
+                        isLeaf: false,
+                        keys: [promoKey],
+                        children: [leftLeaf, rightLeaf],
+                        next: null,
+                        prev: null,
+                        parent: null
+                    };
+                    leftLeaf.parent = newRoot;
+                    rightLeaf.parent = newRoot;
+                    tree = newRoot;
+                    curr = newRoot;
+                    recordStep(8, `Como a raiz era uma folha, criamos uma nova raiz interna com a chave [${promoKey}]. Altura da árvore aumentou em 1.`, { curr: newRoot }, { nodes: [newRoot.id, leftLeaf.id, rightLeaf.id] });
+                    break;
+                } else {
+                    let parent = leftLeaf.parent;
+                    let insertIdx = 0;
+                    while (insertIdx < parent.keys.length && promoKey > parent.keys[insertIdx]) {
+                        insertIdx++;
+                    }
+                    parent.keys.splice(insertIdx, 0, promoKey);
+                    parent.children.splice(insertIdx + 1, 0, rightLeaf);
+                    rightLeaf.parent = parent;
+
+                    curr = parent;
+                    recordStep(11, `Chave promotora ${promoKey} inserida no nó pai com novo ponteiro para a folha direita.`, { curr: parent }, { nodes: [parent.id, leftLeaf.id, rightLeaf.id] });
+                }
+            } else {
+                let midIdx = Math.floor(curr.keys.length / 2);
+                let promoKey = curr.keys[midIdx];
+
+                let leftKeys = curr.keys.slice(0, midIdx);
+                let rightKeys = curr.keys.slice(midIdx + 1);
+
+                let leftChildren = curr.children.slice(0, midIdx + 1);
+                let rightChildren = curr.children.slice(midIdx + 1);
+
+                let leftInternal = curr;
+                leftInternal.keys = leftKeys;
+                leftInternal.children = leftChildren;
+
+                let rightInternal = {
+                    id: generateNodeId(),
+                    isLeaf: false,
+                    keys: rightKeys,
+                    children: rightChildren,
+                    next: null,
+                    prev: null,
+                    parent: leftInternal.parent
+                };
+                rightChildren.forEach(c => { c.parent = rightInternal; });
+
+                recordStep(7, `Nó interno dividido! A chave mediana ${promoKey} é MOVIDA (não copiada) para o nível pai.`, { left: leftInternal, right: rightInternal, promoKey: String(promoKey) }, { nodes: [leftInternal.id, rightInternal.id] });
+
+                if (!leftInternal.parent) {
+                    let newRoot = {
+                        id: generateNodeId(),
+                        isLeaf: false,
+                        keys: [promoKey],
+                        children: [leftInternal, rightInternal],
+                        next: null,
+                        prev: null,
+                        parent: null
+                    };
+                    leftInternal.parent = newRoot;
+                    rightInternal.parent = newRoot;
+                    tree = newRoot;
+                    curr = newRoot;
+                    recordStep(8, `Criada nova raiz para os nós internos com a chave [${promoKey}]. Altura da árvore aumentou em 1.`, { curr: newRoot }, { nodes: [newRoot.id, leftInternal.id, rightInternal.id] });
+                    break;
+                } else {
+                    let parent = leftInternal.parent;
+                    let insertIdx = 0;
+                    while (insertIdx < parent.keys.length && promoKey > parent.keys[insertIdx]) {
+                        insertIdx++;
+                    }
+                    parent.keys.splice(insertIdx, 0, promoKey);
+                    parent.children.splice(insertIdx + 1, 0, rightInternal);
+                    rightInternal.parent = parent;
+
+                    curr = parent;
+                    recordStep(11, `Chave promotora ${promoKey} inserida no nó pai interno.`, { curr: parent }, { nodes: [parent.id, leftInternal.id, rightInternal.id] });
+                }
+            }
+        }
+
+        recordStep(12, `Inserção da chave ${val} concluída com sucesso! Árvore B+ perfeitamente balanceada.`, { curr: null }, {});
+
+        BPlusTreeSimulator.cleanParents(tree);
+        return { steps, finalTree: tree };
+    },
+
+    getDeletionSteps: function(root, val, order = 3) {
+        val = parseInt(val);
+        order = parseInt(order) || 3;
+        let steps = [];
+
+        let tree = BPlusTreeSimulator.copyTree(root);
+
+        function recordStep(lineIndex, explanation, vars, highlights) {
+            let displayTree = BPlusTreeSimulator.copyTree(tree);
+            if (displayTree) {
+                function applyHighlights(n) {
+                    if (!n) return;
+                    if (highlights.nodes && highlights.nodes.includes(n.id)) n.highlighted = true;
+                    if (vars.curr && vars.curr.id === n.id) n.isActive = true;
+                    if (highlights.nextLinks && highlights.nextLinks.includes(n.id)) n.highlightedNext = true;
+                    if (n.children) n.children.forEach(applyHighlights);
+                }
+                applyHighlights(displayTree);
+            }
+            let layout = BPlusTreeSimulator.getLayout(displayTree, 400, 80);
+            steps.push({
+                pseudocodeLine: lineIndex,
+                explanation: explanation,
+                variables: {
+                    chave: String(val),
+                    ordem: String(order),
+                    ...vars
+                },
+                callStack: [`bplus_delete(root, ${val}, ${order})`],
+                layout: layout
+            });
+        }
+
+        if (!tree) {
+            recordStep(0, `Árvore B+ vazia. Nenhuma chave para remover.`, {}, {});
+            return { steps, finalTree: null };
+        }
+
+        recordStep(0, `Iniciando remoção da chave ${val} na Árvore B+ de ordem ${order}.`, { curr: tree }, {});
+
+        let curr = tree;
+        while (!curr.isLeaf) {
+            recordStep(1, `Descendo na árvore para localizar o nó folha contendo a chave ${val}.`, { curr }, { nodes: [curr.id] });
+            let idx = 0;
+            while (idx < curr.keys.length && val >= curr.keys[idx]) {
+                idx++;
+            }
+            curr = curr.children[idx];
+        }
+
+        let keyIdx = curr.keys.indexOf(val);
+        if (keyIdx === -1) {
+            recordStep(1, `Chave ${val} não encontrada no nó folha. Remoção cancelada.`, { curr }, { nodes: [curr.id] });
+            BPlusTreeSimulator.cleanParents(tree);
+            return { steps, finalTree: tree };
+        }
+
+        curr.keys.splice(keyIdx, 1);
+        recordStep(2, `Chave ${val} removida do nó folha. Chaves restantes na folha: [${curr.keys.join(', ')}].`, { curr }, { nodes: [curr.id] });
+
+        function updateAncestors(node, oldK, newK) {
+            if (!node) return;
+            for (let i = 0; i < node.keys.length; i++) {
+                if (node.keys[i] === oldK) {
+                    node.keys[i] = newK;
+                }
+            }
+            if (node.children) {
+                node.children.forEach(c => updateAncestors(c, oldK, newK));
+            }
+        }
+
+        if (keyIdx === 0 && curr.keys.length > 0) {
+            let newMinKey = curr.keys[0];
+            updateAncestors(tree, val, newMinKey);
+            recordStep(3, `Como a chave removida ${val} era o menor elemento da folha, atualizamos os separadores nos nós ancestrais para ${newMinKey}.`, { curr }, { nodes: [curr.id] });
+        }
+
+        let minLeafKeys = Math.floor(order / 2);
+        let minInternalKeys = Math.ceil(order / 2) - 1;
+
+        let node = curr;
+        while (node) {
+            if (node === tree) {
+                if (node.isLeaf) {
+                    if (node.keys.length === 0) {
+                        tree = null;
+                        recordStep(5, `A raiz (folha) ficou vazia. A Árvore B+ agora está totalmente vazia.`, {}, {});
+                    } else {
+                        recordStep(5, `A raiz (folha) possui ${node.keys.length} chave(s). Remoção concluída.`, { curr: node }, { nodes: [node.id] });
+                    }
+                    break;
+                } else {
+                    if (node.keys.length === 0) {
+                        tree = node.children[0];
+                        tree.parent = null;
+                        recordStep(5, `A raiz interna ficou sem chaves. O único filho passa a ser a nova raiz! A altura da árvore diminuiu em 1.`, { curr: tree }, { nodes: [tree.id] });
+                    } else {
+                        recordStep(5, `A raiz interna possui ${node.keys.length} chave(s). Remoção concluída.`, { curr: node }, { nodes: [node.id] });
+                    }
+                    break;
+                }
+            }
+
+            let minReq = node.isLeaf ? minLeafKeys : minInternalKeys;
+            if (node.keys.length >= minReq) {
+                recordStep(4, `Nó possui ${node.keys.length} chaves (mínimo exigido: ${minReq}). Nenhum rebalanceamento necessário neste nível!`, { curr: node }, { nodes: [node.id] });
+                break;
+            }
+
+            recordStep(4, `Underflow detectado no nó! Chaves atuais: ${node.keys.length} < mínimo exigido (${minReq}). Iniciando rebalanceamento...`, { curr: node }, { nodes: [node.id] });
+
+            let parent = node.parent;
+            let childIdx = parent.children.indexOf(node);
+
+            let leftSibling = childIdx > 0 ? parent.children[childIdx - 1] : null;
+            let rightSibling = childIdx < parent.children.length - 1 ? parent.children[childIdx + 1] : null;
+
+            if (node.isLeaf) {
+                if (leftSibling && leftSibling.keys.length > minLeafKeys) {
+                    let borrowed = leftSibling.keys.pop();
+                    node.keys.unshift(borrowed);
+                    parent.keys[childIdx - 1] = node.keys[0];
+                    recordStep(7, `Empréstimo do irmão esquerdo! A folha emprestou a chave ${borrowed}. Separador no pai atualizado para ${node.keys[0]}.`, { curr: node, leftSibling }, { nodes: [node.id, leftSibling.id, parent.id] });
+                    break;
+                } else if (rightSibling && rightSibling.keys.length > minLeafKeys) {
+                    let borrowed = rightSibling.keys.shift();
+                    node.keys.push(borrowed);
+                    parent.keys[childIdx] = rightSibling.keys[0];
+                    recordStep(8, `Empréstimo do irmão direito! A folha emprestou a chave ${borrowed}. Separador no pai atualizado para ${rightSibling.keys[0]}.`, { curr: node, rightSibling }, { nodes: [node.id, rightSibling.id, parent.id] });
+                    break;
+                } else if (leftSibling) {
+                    leftSibling.keys.push(...node.keys);
+                    leftSibling.next = node.next;
+                    if (node.next) node.next.prev = leftSibling;
+
+                    parent.keys.splice(childIdx - 1, 1);
+                    parent.children.splice(childIdx, 1);
+
+                    recordStep(9, `Mesclando folha com irmão esquerdo. Chaves unidas: [${leftSibling.keys.join(', ')}]. Ponteiro 'next' reencadeado. Removendo separador do nó pai.`, { curr: leftSibling }, { nodes: [leftSibling.id, parent.id], nextLinks: [leftSibling.id] });
+                    node = parent;
+                } else if (rightSibling) {
+                    node.keys.push(...rightSibling.keys);
+                    node.next = rightSibling.next;
+                    if (rightSibling.next) rightSibling.next.prev = node;
+
+                    parent.keys.splice(childIdx, 1);
+                    parent.children.splice(childIdx + 1, 1);
+
+                    recordStep(9, `Mesclando folha com irmão direito. Chaves unidas: [${node.keys.join(', ')}]. Ponteiro 'next' reencadeado. Removendo separador do nó pai.`, { curr: node }, { nodes: [node.id, parent.id], nextLinks: [node.id] });
+                    node = parent;
+                }
+            } else {
+                if (leftSibling && leftSibling.keys.length > minInternalKeys) {
+                    let parentSep = parent.keys[childIdx - 1];
+                    let siblingKey = leftSibling.keys.pop();
+                    let siblingChild = leftSibling.children.pop();
+                    siblingChild.parent = node;
+
+                    node.keys.unshift(parentSep);
+                    node.children.unshift(siblingChild);
+                    parent.keys[childIdx - 1] = siblingKey;
+
+                    recordStep(7, `Nó interno realizou rotação com irmão esquerdo. Separador do pai desceu para o nó e a chave ${siblingKey} subiu para o pai.`, { curr: node, leftSibling }, { nodes: [node.id, leftSibling.id, parent.id] });
+                    break;
+                } else if (rightSibling && rightSibling.keys.length > minInternalKeys) {
+                    let parentSep = parent.keys[childIdx];
+                    let siblingKey = rightSibling.keys.shift();
+                    let siblingChild = rightSibling.children.shift();
+                    siblingChild.parent = node;
+
+                    node.keys.push(parentSep);
+                    node.children.push(siblingChild);
+                    parent.keys[childIdx] = siblingKey;
+
+                    recordStep(8, `Nó interno realizou rotação com irmão direito. Separador do pai desceu para o nó e a chave ${siblingKey} subiu para o pai.`, { curr: node, rightSibling }, { nodes: [node.id, rightSibling.id, parent.id] });
+                    break;
+                } else if (leftSibling) {
+                    let parentSep = parent.keys.splice(childIdx - 1, 1)[0];
+                    parent.children.splice(childIdx, 1);
+
+                    leftSibling.keys.push(parentSep, ...node.keys);
+                    node.children.forEach(c => { c.parent = leftSibling; });
+                    leftSibling.children.push(...node.children);
+
+                    recordStep(9, `Mesclando nó interno com irmão esquerdo trazendo separador do pai.`, { curr: leftSibling }, { nodes: [leftSibling.id, parent.id] });
+                    node = parent;
+                } else if (rightSibling) {
+                    let parentSep = parent.keys.splice(childIdx, 1)[0];
+                    parent.children.splice(childIdx + 1, 1);
+
+                    node.keys.push(parentSep, ...rightSibling.keys);
+                    rightSibling.children.forEach(c => { c.parent = node; });
+                    node.children.push(...rightSibling.children);
+
+                    recordStep(9, `Mesclando nó interno com irmão direito trazendo separador do pai.`, { curr: node }, { nodes: [node.id, parent.id] });
+                    node = parent;
+                }
+            }
+        }
+
+        recordStep(10, `Operação de remoção da chave ${val} finalizada com sucesso!`, { curr: tree }, {});
+
+        BPlusTreeSimulator.cleanParents(tree);
+        return { steps, finalTree: tree };
+    },
+
+    getUpdateSteps: function(root, oldVal, newVal, order = 3) {
+        oldVal = parseInt(oldVal);
+        newVal = parseInt(newVal);
+        order = parseInt(order) || 3;
+        let steps = [];
+
+        if (isNaN(oldVal) || isNaN(newVal)) {
+            return { steps: [] };
+        }
+
+        function recordStep(lineIndex, explanation, vars, currentTree) {
+            let displayTree = BPlusTreeSimulator.copyTree(currentTree);
+            let layout = BPlusTreeSimulator.getLayout(displayTree, 400, 80);
+            steps.push({
+                pseudocodeLine: lineIndex,
+                explanation: explanation,
+                variables: {
+                    chaveAntiga: String(oldVal),
+                    novaChave: String(newVal),
+                    ordem: String(order),
+                    ...vars
+                },
+                callStack: [`bplus_update(root, ${oldVal}, ${newVal}, ${order})`],
+                layout: layout
+            });
+        }
+
+        if (!root) {
+            recordStep(0, `Árvore B+ vazia. Impossível atualizar a chave ${oldVal}.`, {}, null);
+            return { steps, finalTree: null };
+        }
+
+        recordStep(0, `Iniciando atualização da chave ${oldVal} para ${newVal} na Árvore B+.`, { status: "Iniciando" }, root);
+
+        let searchRes = BPlusTreeSimulator.getSearchSteps(root, oldVal, order);
+        searchRes.steps.forEach(s => {
+            steps.push({
+                ...s,
+                callStack: [`bplus_update: busca(${oldVal})`]
+            });
+        });
+
+        let curr = root;
+        while (curr && !curr.isLeaf) {
+            let idx = 0;
+            while (idx < curr.keys.length && oldVal >= curr.keys[idx]) idx++;
+            curr = curr.children[idx];
+        }
+
+        if (!curr || !curr.keys.includes(oldVal)) {
+            recordStep(1, `A chave antiga ${oldVal} não existe na Árvore B+. Operação de atualização cancelada.`, { status: "Erro: chave não existe" }, root);
+            return { steps, finalTree: root };
+        }
+
+        if (oldVal === newVal) {
+            recordStep(2, `A nova chave é exatamente igual à chave atual (${newVal}). Nenhuma alteração foi necessária.`, { status: "Sem alteração" }, root);
+            return { steps, finalTree: root };
+        }
+
+        recordStep(3, `Chave ${oldVal} encontrada na folha! Para garantir as propriedades de ordenação e balanceamento da Árvore B+, executamos a remoção de ${oldVal} seguida da inserção de ${newVal}.`, { status: "Executando remoção" }, root);
+
+        let delRes = BPlusTreeSimulator.getDeletionSteps(root, oldVal, order);
+        delRes.steps.forEach(s => {
+            steps.push({
+                ...s,
+                callStack: [`bplus_update: remover(${oldVal})`]
+            });
+        });
+
+        let intermediateTree = delRes.finalTree;
+
+        recordStep(4, `Remoção de ${oldVal} concluída. Agora inserindo a nova chave ${newVal} na Árvore B+...`, { status: "Executando inserção" }, intermediateTree);
+
+        let insRes = BPlusTreeSimulator.getInsertionSteps(intermediateTree, newVal, order);
+        insRes.steps.forEach(s => {
+            steps.push({
+                ...s,
+                callStack: [`bplus_update: inserir(${newVal})`]
+            });
+        });
+
+        let finalTree = insRes.finalTree;
+
+        recordStep(4, `Atualização da chave ${oldVal} para ${newVal} concluída com sucesso! Árvore B+ balanceada e íntegra.`, { status: "Concluído com sucesso" }, finalTree);
+
+        return { steps, finalTree };
+    }
+};
+
+window.BPlusTreeSimulator = BPlusTreeSimulator;

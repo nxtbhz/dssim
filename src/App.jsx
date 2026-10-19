@@ -62,6 +62,7 @@ export default function App() {
               <option value="rb">Red-Black Tree</option>
               <option value="tree23">2-3 Tree</option>
               <option value="tree234">2-3-4 Tree</option>
+              <option value="bplus">B+ Tree (Árvore B+)</option>
               <option value="htbl">Hash Table (Chaining)</option>
               <option value="trie">Trie</option>
               <option value="patricia">Patricia Trie</option>
@@ -85,6 +86,16 @@ export default function App() {
           <div className="panel-body">
             {/* Standard DS Operations */}
             <div id="standard-ops" className="ops-section">
+              {/* B+ Tree Order Selector */}
+              <div id="bplus-order-group" className="input-group hidden">
+                <label htmlFor="bplus-order-select"><i data-lucide="git-branch" className="icon-sm"></i> B+ Tree Order (M)</label>
+                <select id="bplus-order-select" className="select-cyber">
+                  <option value="3">Ordem 3 (2-3 B+ Tree - Máx 2 chaves)</option>
+                  <option value="4">Ordem 4 (2-3-4 B+ Tree - Máx 3 chaves)</option>
+                  <option value="5">Ordem 5 (Máx 4 chaves)</option>
+                </select>
+              </div>
+
               <div className="input-group">
                 <label htmlFor="insert-val">Insert Value</label>
                 <div className="input-with-btn">
@@ -94,6 +105,7 @@ export default function App() {
                   </button>
                 </div>
               </div>
+
               <div className="input-group search-group">
                 <label htmlFor="search-val">Search Value</label>
                 <div className="input-with-btn">
@@ -103,6 +115,29 @@ export default function App() {
                   </button>
                 </div>
               </div>
+
+              <div className="input-group delete-group">
+                <label htmlFor="delete-val">Delete Value</label>
+                <div className="input-with-btn">
+                  <input type="text" id="delete-val" placeholder="Ex: 42" className="input-cyber" />
+                  <button id="btn-delete" className="btn-cyber btn-danger">
+                    <i data-lucide="trash-2"></i> Delete
+                  </button>
+                </div>
+              </div>
+
+              <div className="input-group update-group">
+                <label>Update Value</label>
+                <div className="update-inputs-row">
+                  <input type="text" id="update-old-val" placeholder="De (42)" className="input-cyber" />
+                  <span className="update-arrow">→</span>
+                  <input type="text" id="update-new-val" placeholder="Para (50)" className="input-cyber" />
+                </div>
+                <button id="btn-update" className="btn-cyber btn-accent mt-1">
+                  <i data-lucide="refresh-cw"></i> Update
+                </button>
+              </div>
+
               <div className="divider"></div>
               <button id="btn-clear-ds" className="btn-cyber btn-danger w-full">
                 <i data-lucide="trash-2"></i> Limpar Data Structure
@@ -178,6 +213,12 @@ curr = curr.next" rows="6"></textarea>
                 </marker>
                 <marker id="arrow-prev" viewBox="0 0 10 10" refX="22" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 0 1 L 10 5 L 0 9 z" fill="#ff007f" />
+                </marker>
+                <marker id="arrow-leaf" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1a7f37" />
+                </marker>
+                <marker id="arrow-leaf-highlight" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#00f0ff" />
                 </marker>
                 <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
                   <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(0, 0, 0, 0.05)" strokeWidth="1"/>
